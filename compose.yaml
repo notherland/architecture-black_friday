@@ -20,7 +20,7 @@ services:
         "27017",
       ]
     healthcheck:
-      test: ["CMD", "mongosh", "--port", "27017", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--port", "27017", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -34,7 +34,7 @@ services:
       - "27018:27018"
     networks:
       app-network:
-        ipv4_address: 173.17.0.9
+        ipv4_address: 173.17.0.20
     volumes:
       - shard1-data:/data/db
     command:
@@ -47,7 +47,61 @@ services:
         "27018",
       ]
     healthcheck:
-      test: ["CMD", "mongosh", "--port", "27018", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  shard1_r1:
+    image: mongo:7
+    container_name: shard1_r1
+    restart: always
+    ports:
+      - "27028:27018"
+    networks:
+      app-network:
+        ipv4_address: 173.17.0.21
+    volumes:
+      - shard1-r1-data:/data/db
+    command:
+      [
+        "--shardsvr",
+        "--replSet",
+        "shard1",
+        "--bind_ip_all",
+        "--port",
+        "27018",
+      ]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  shard1_r2:
+    image: mongo:7
+    container_name: shard1_r2
+    restart: always
+    ports:
+      - "27038:27018"
+    networks:
+      app-network:
+        ipv4_address: 173.17.0.22
+    volumes:
+      - shard1-r2-data:/data/db
+    command:
+      [
+        "--shardsvr",
+        "--replSet",
+        "shard1",
+        "--bind_ip_all",
+        "--port",
+        "27018",
+      ]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -61,7 +115,7 @@ services:
       - "27019:27019"
     networks:
       app-network:
-        ipv4_address: 173.17.0.8
+        ipv4_address: 173.17.0.30
     volumes:
       - shard2-data:/data/db
     command:
@@ -74,7 +128,61 @@ services:
         "27019",
       ]
     healthcheck:
-      test: ["CMD", "mongosh", "--port", "27019", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--port", "27019", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  shard2_r1:
+    image: mongo:7
+    container_name: shard2_r1
+    restart: always
+    ports:
+      - "27029:27019"
+    networks:
+      app-network:
+        ipv4_address: 173.17.0.31
+    volumes:
+      - shard2-r1-data:/data/db
+    command:
+      [
+        "--shardsvr",
+        "--replSet",
+        "shard2",
+        "--bind_ip_all",
+        "--port",
+        "27019",
+      ]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27019", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  shard2_r2:
+    image: mongo:7
+    container_name: shard2_r2
+    restart: always
+    ports:
+      - "27039:27019"
+    networks:
+      app-network:
+        ipv4_address: 173.17.0.32
+    volumes:
+      - shard2-r2-data:/data/db
+    command:
+      [
+        "--shardsvr",
+        "--replSet",
+        "shard2",
+        "--bind_ip_all",
+        "--port",
+        "27019",
+      ]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27019", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -94,7 +202,15 @@ services:
         condition: service_healthy
       shard1:
         condition: service_healthy
+      shard1_r1:
+        condition: service_healthy
+      shard1_r2:
+        condition: service_healthy
       shard2:
+        condition: service_healthy
+      shard2_r1:
+        condition: service_healthy
+      shard2_r2:
         condition: service_healthy
     command:
       [
@@ -106,7 +222,7 @@ services:
         "27020",
       ]
     healthcheck:
-      test: ["CMD", "mongosh", "--port", "27020", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--port", "27020", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -124,6 +240,70 @@ services:
     networks:
       app-network:
         ipv4_address: 173.17.0.2
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  redis_2:
+    image: redis:7
+    container_name: redis_2
+    restart: always
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_2_data:/data
+    depends_on:
+      redis_1:
+        condition: service_healthy
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--replicaof",
+        "redis_1",
+        "6379",
+        "--replica-read-only",
+        "yes",
+      ]
+    networks:
+      app-network:
+        ipv4_address: 173.17.0.3
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  redis_3:
+    image: redis:7
+    container_name: redis_3
+    restart: always
+    ports:
+      - "6381:6379"
+    volumes:
+      - redis_3_data:/data
+    depends_on:
+      redis_1:
+        condition: service_healthy
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--replicaof",
+        "redis_1",
+        "6379",
+        "--replica-read-only",
+        "yes",
+      ]
+    networks:
+      app-network:
+        ipv4_address: 173.17.0.4
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -162,5 +342,11 @@ networks:
 volumes:
   config-data:
   shard1-data:
+  shard1-r1-data:
+  shard1-r2-data:
   shard2-data:
+  shard2-r1-data:
+  shard2-r2-data:
   redis_1_data:
+  redis_2_data:
+  redis_3_data:
